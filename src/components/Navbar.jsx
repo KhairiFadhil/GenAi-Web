@@ -7,7 +7,6 @@ import SizeGuide from './SizeGuide.jsx'
 const brandsIn = (category) => brands.filter((b) => products.some((p) => listed(p) && p.brand === b && p.category === category))
 const toBrand = (b) => [b, `/collection?brand=${encodeURIComponent(b)}`]
 
-const ANNOUNCE = 'Free shipping on every order · Every pair carries an ORI ID'
 
 // Mega-menu columns: [heading, [[label, to], ...]], rebuilt from the live catalog
 const menus = () => ({
@@ -71,10 +70,8 @@ export default function Navbar() {
   return (
     <>
       <aside className="announce" aria-label="Announcement">
-        {/* 4 copies: the marquee loops by sliding exactly half the track (2 copies) */}
-        <div className="announce-track">
-          {[0, 1, 2, 3].map((i) => <span key={i} aria-hidden={i > 0}>{ANNOUNCE}</span>)}
-        </div>
+        <span>Free shipping on every order</span>
+        <span className="hide-sm">Every pair carries an ORI ID</span>
       </aside>
       <header className={`nav ${atTop ? 'is-top' : 'is-compact'}`} onMouseLeave={() => setMenu(null)}>
         <div className={`nav-bar ${menu ? 'menu-open' : ''}`}>
@@ -120,7 +117,7 @@ export default function Navbar() {
           <Link to="/collection">Collection</Link>
           <Link to="/#brands">Brands</Link>
           <Link to="/verify">Verify</Link>
-          <Link to="/wishlist">Wishlist</Link>
+          <Link to="/wishlist" aria-label={`Wishlist, ${wishlist.length} items`}>Wishlist <Count n={wishlist.length} /></Link>
           <Link to={account ? '/account' : '/login'}>{account ? 'Account' : 'Log in'}</Link>
           {account?.role === 'admin' && <Link to="/admin">Admin</Link>}
           <button onClick={openGuide}>Size guide</button>

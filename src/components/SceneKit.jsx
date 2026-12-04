@@ -4,15 +4,15 @@ import { HalfFloatType, Vector3, WebGLRenderTarget } from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { N8AOPass } from 'n8ao'
-import { createShoe } from '../three/shoe.js'
+import { createModel } from '../three/model.js'
 import { createStudio, roomEnvironment, studioBackdrop } from '../three/studio.js'
 
 // Same light, backdrop and exposure as the product photos
-export function Studio({ intensity = 0.6, shadows = true, backdrop = true }) {
+export function Studio({ intensity = 0.6, shadows = true, backdrop = true, contact = true }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
-  const rig = useMemo(() => createStudio({ shadows }), [shadows])
+  const rig = useMemo(() => createStudio({ shadows, contact }), [shadows, contact])
   useEffect(() => {
     scene.environment = roomEnvironment(gl)
     scene.environmentIntensity = intensity
@@ -50,9 +50,9 @@ export function StudioEffects({ quality = 'Medium' }) {
   return null
 }
 
-export function ProceduralShoe({ spec, detail = 'full', ...props }) {
-  const shoe = useMemo(() => createShoe(spec, detail), [spec, detail])
-  return <primitive object={shoe} {...props} />
+export function ProceduralModel({ spec, detail = 'full', ...props }) {
+  const model = useMemo(() => createModel(spec, detail), [spec, detail])
+  return <primitive object={model} {...props} />
 }
 
 const v = new Vector3(), n = new Vector3(), eye = new Vector3()

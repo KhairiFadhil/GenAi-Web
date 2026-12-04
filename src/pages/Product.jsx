@@ -4,11 +4,12 @@ import { QRCodeSVG } from 'qrcode.react'
 import ErrorBoundary from '../components/ErrorBoundary.jsx'
 import { Heart } from '../components/Icons.jsx'
 import ProductCard from '../components/ProductCard.jsx'
-import ProductImage from '../components/ProductImage.jsx'
+import ProductImage, { morphName } from '../components/ProductImage.jsx'
 import SizeGuide from '../components/SizeGuide.jsx'
 import { verifyUrl } from '../components/VerificationCard.jsx'
 import { addToCart, findProduct, has3D, listed, products, rupiah, toast, toggleIn, useCart, useWishlist } from '../store.js'
 import { hasWebGL } from '../webgl.js'
+import { useIdle } from '../idle.js'
 
 const ProductViewer = lazy(() => import('../components/ProductViewer.jsx'))
 
@@ -16,12 +17,35 @@ function Gallery({ product: p }) {
   const [i, setI] = useState(0)
   return (
     <div className="gallery">
-      <ProductImage product={p} src={p.images[i]} alt={`${p.name}, view ${i + 1}`} eager />
+      <ProductImage product={p} src={p.images[i]} alt={`${p.name}, view ${i + 1}`} eager morph={i === 0} />
       {p.images.length > 1 && (
         <div className="thumbs">
           {p.images.map((src, j) => (
             <button key={src} onClick={() => setI(j)} aria-current={i === j} aria-label={`Show view ${j + 1}`}>
               <img src={src} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Photo while the 3D code loads
+function PosterOnly({ product: p }) {
+  return (
+    <div className="viewer-wrap">
+      <div className="viewer" style={{ viewTransitionName: morphName(p.id) }}>
+        {p.images[0] && <img className="viewer-poster" src={p.images[0]} alt="" aria-hidden="true" />}
+        <span className="viewer-wait label" role="status">Preparing 3D</span>
+      </div>
+      {/* Reserves the chip row, no shift */}
+      {p.hotspots.length > 0 && (
+        <div className="inspect" aria-hidden="true">
+          <span className="label">Inspect</span>
+          {p.hotspots.map((h, i) => (
+            <button key={h.label} className="chip" disabled tabIndex={-1}>
+              <span className="mono">{String(i + 1).padStart(2, '0')}</span> {h.label}
             </button>
           ))}
         </div>
@@ -46,6 +70,7 @@ export default function Product() {
   const [choice, setTab] = useState(null)
   const tab = choice ?? (can3D ? '3d' : 'photos')
   const guide = useRef()
+  const idle = useIdle()
 
   if (!p) {
     return (
@@ -101,8 +126,8 @@ export default function Product() {
                 </div>
               }
             >
-              <Suspense fallback={<div className="viewer empty loading"><span className="label">Loading 3D experience</span><span className="bar indeterminate"><span /></span></div>}>
-                <ProductViewer product={p} />
+              <Suspense fallback={<PosterOnly product={p} />}>
+                {idle ? <ProductViewer product={p} /> : <PosterOnly product={p} />}
               </Suspense>
             </ErrorBoundary>
           ) : (

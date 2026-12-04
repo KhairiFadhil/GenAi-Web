@@ -6,6 +6,7 @@ import ProductCard from '../components/ProductCard.jsx'
 import { verifyUrl } from '../components/VerificationCard.jsx'
 import { brands, has3D, listed, products as all } from '../store.js'
 import { hasWebGL } from '../webgl.js'
+import { useIdle } from '../idle.js'
 
 const BrandShelf = lazy(() => import('../components/BrandShelf.jsx'))
 
@@ -32,7 +33,11 @@ export default function Home() {
   const navigate = useNavigate()
   const [code, setCode] = useState('')
   const products = all.filter(listed)
-  const featured = products.filter(has3D).slice(0, 4)
+  // One per brand, with apparel in the mix
+  const firsts = brands.map((b) => products.find((p) => p.brand === b && has3D(p))).filter(Boolean)
+  const featured = [...firsts.filter((p) => p.category !== 'Apparel').slice(0, 3), ...firsts.filter((p) => p.category === 'Apparel').slice(0, 1)]
+  const idle = useIdle()
+  const shelfWait = <div className="shelf loading"><span className="label">Loading the brand shelf</span><span className="bar indeterminate"><span /></span></div>
 
   return (
     <div className="home">
@@ -41,8 +46,8 @@ export default function Home() {
           <div className="label">Interactive Sneaker & Streetwear Showcase</div>
           <h1>Originals,<br /><em>up close.</em></h1>
           <p>Explore sneakers and streetwear through an interactive 3D product experience.</p>
-          <div className="row">
-            <Link className="btn primary" to="/collection">Explore collection</Link>
+          <div className="row hero-cta">
+            <Link className="btn primary" to="/collection">Shop the collection</Link>
             <Link className="btn" to="/verify">Verify a product</Link>
           </div>
           <div className="hero-stats">
@@ -54,8 +59,8 @@ export default function Home() {
         <div id="brands" className="hero-shelf">
           {hasWebGL() ? (
             <ErrorBoundary fallback={<ShelfFallback message="3D experience unavailable on this device." />}>
-              <Suspense fallback={<div className="shelf loading"><span className="label">ORI · Loading 3D experience</span><span className="bar indeterminate"><span /></span></div>}>
-                <BrandShelf onSelect={(id) => navigate(`/product/${id}`)} />
+              <Suspense fallback={shelfWait}>
+                {idle ? <BrandShelf onSelect={(id) => navigate(`/product/${id}`)} /> : shelfWait}
               </Suspense>
             </ErrorBoundary>
           ) : (
@@ -72,7 +77,7 @@ export default function Home() {
         <div className="steps">
           {STEPS.map(([title, text, to], i) => (
             <Link key={title} to={to} className="step">
-              <span className="label"><span>{String(i + 1).padStart(2, '0')}</span><span className="arrow">→</span></span>
+              <span className="step-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <h3>{title}</h3>
               <p>{text}</p>
             </Link>

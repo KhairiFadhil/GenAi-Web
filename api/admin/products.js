@@ -3,8 +3,8 @@ import { requireSession } from '../_lib/auth.js'
 
 export const CATEGORIES = ['Sneakers', 'Apparel', 'Accessories']
 const CONDITIONS = ['BNIB', 'Pre-Owned']
-const MODELS = ['af1', 'aj1', 'samba', 'yeezy', 'nb550', 'nb990', 'chuck', 'vans', 'mexico'] // src/three/models.js
-const ANCHORS = ['toe', 'stitching', 'sole', 'heel', 'stripe', 'collar', 'tongue', 'laces']
+const MODELS = ['af1', 'aj1', 'samba', 'yeezy', 'nb550', 'nb990', 'chuck', 'vans', 'mexico', 'hoodie', 'tee'] // src/three/models.js, apparel.js
+const ANCHORS = ['toe', 'stitching', 'sole', 'heel', 'stripe', 'collar', 'tongue', 'laces', 'hood', 'cord', 'print', 'pocket', 'cuff', 'sleeve', 'hem', 'shoulder']
 const HEX = /^#[0-9a-f]{6}$/i
 const IMAGE = /^(\/api\/media\?id=[0-9a-f-]{36}|\/img\/[\w./-]{1,160})$/
 const ID = /^ORI-[A-Z0-9]+(-[A-Z0-9]+)+$/

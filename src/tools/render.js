@@ -3,7 +3,7 @@ import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/host-grotesk'
 import '@fontsource-variable/jetbrains-mono'
 import products from '../data/products.json'
-import { createShoe } from '../three/shoe.js'
+import { createModel, framing, isApparel } from '../three/model.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
@@ -13,10 +13,8 @@ import { createStudio, roomEnvironment, studioBackdrop } from '../three/studio.j
 // Dev-only: studio shots of every procedural product
 const SIZE = 1200
 const params = new URLSearchParams(location.search)
-const VIEWS = {
-  1: { position: [1.24, 0.58, 1.44], target: [0, 0.12, 0] },
-  2: { position: [0, 0.26, 2.25], target: [0, 0.15, 0] },
-  // Debug close-ups, rendered only when requested via ?views=
+// Debug close-ups, rendered only when requested via ?views=
+const DEBUG_VIEWS = {
   top: { position: [0.42, 0.7, 0.62], target: [-0.02, 0.24, 0], debug: true },
   heel: { position: [-1.1, 0.5, 0.9], target: [-0.3, 0.18, 0], debug: true },
   back: { position: [-2.3, 0.3, 0], target: [0, 0.16, 0], debug: true },
@@ -41,7 +39,8 @@ const scene = new THREE.Scene()
 scene.environment = roomEnvironment(renderer)
 scene.environmentIntensity = 0.6
 scene.background = studioBackdrop()
-scene.add(createStudio())
+const studios = { true: createStudio(), false: createStudio({ contact: false }) }
+scene.add(studios.true)
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50)
 
 // Ambient occlusion, then tone mapping + sRGB in the output pass
@@ -77,11 +76,15 @@ const grid = document.getElementById('grid')
 const only = params.get('only')?.split(',')
 const views = params.get('views')?.split(',')
 for (const p of products.filter((x) => x.model3D && typeof x.model3D === 'object' && (!only || only.includes(x.id)))) {
-  const spec = params.has('debug') ? { ...p.model3D, colors: DEBUG } : p.model3D
-  const shoe = createShoe(spec, 'full')
+  const spec = params.has('debug') && !isApparel(p.model3D) ? { ...p.model3D, colors: DEBUG } : p.model3D
+  const shoe = createModel(spec, 'full')
+  const F = framing(spec)
+  scene.remove(studios.true, studios.false)
+  scene.add(studios[F.contact])
   scene.add(shoe)
-  const base = p.images[0].split('/').pop().replace(/-1\.webp$/, '')
-  for (const [n, view] of Object.entries(VIEWS).filter(([n, v]) => (views ? views.includes(n) : !v.debug))) {
+  const base = p.images[0].split('/').pop().replace(/-1\.(webp|svg)$/, '')
+  const all = { ...F.photos, ...DEBUG_VIEWS }
+  for (const [n, view] of Object.entries(all).filter(([n]) => (views ? views.includes(n) : n in F.photos))) {
     const name = `${base}-${n}.webp`
     shots[name] = shot(view)
     grid.insertAdjacentHTML('beforeend', `<figure><img src="${shots[name]}" alt=""><figcaption>${name}</figcaption></figure>`)
@@ -100,7 +103,9 @@ if (!only) {
   g.fillStyle = bg
   g.fillRect(0, 0, 1200, 630)
   const hero = products.find((p) => p.id === 'ORI-NK-AJ1-001')
-  const shoe = createShoe(hero.model3D, 'full')
+  const shoe = createModel(hero.model3D, 'full')
+  scene.remove(studios.false)
+  scene.add(studios.true)
   scene.add(shoe)
   camera.position.set(1.24, 0.58, 1.44)
   camera.lookAt(0, 0.12, 0)

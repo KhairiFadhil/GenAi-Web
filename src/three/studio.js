@@ -49,7 +49,7 @@ let contactTex
 export const contactShadowTexture = () => (contactTex ??= radialTexture('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'))
 
 // Key / fill / rim rig with a shadow-catching floor
-export function createStudio({ rim = '#ffd9c7', shadows = true } = {}) {
+export function createStudio({ rim = '#ffd9c7', shadows = true, contact = true } = {}) {
   const group = new THREE.Group()
 
   const key = new THREE.DirectionalLight('#fff6ee', 2.4)
@@ -57,7 +57,7 @@ export function createStudio({ rim = '#ffd9c7', shadows = true } = {}) {
   if (shadows) {
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
-    Object.assign(key.shadow.camera, { left: -0.8, right: 0.8, top: 0.8, bottom: -0.8, near: 0.5, far: 6 })
+    Object.assign(key.shadow.camera, { left: -0.85, right: 0.85, top: 1, bottom: -0.8, near: 0.5, far: 6 })
     key.shadow.bias = -0.0004
     key.shadow.normalBias = 0.002
     key.shadow.radius = 5
@@ -74,7 +74,7 @@ export function createStudio({ rim = '#ffd9c7', shadows = true } = {}) {
   )
   ao.rotation.x = -Math.PI / 2
   ao.position.y = 0.0005
-  group.add(ao)
+  if (contact) group.add(ao)
 
   if (shadows) {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.ShadowMaterial({ opacity: 0.35 }))

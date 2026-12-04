@@ -5,7 +5,8 @@ import { CameraControls, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { brands, catalogVersion, listed, products, rupiah } from '../store.js'
 import { contactShadowTexture, radialTexture, roomEnvironment } from '../three/studio.js'
-import { PinLayer, Pins, ProceduralShoe } from './SceneKit.jsx'
+import { isApparel } from '../three/model.js'
+import { PinLayer, Pins, ProceduralModel } from './SceneKit.jsx'
 
 const CELL = { w: 2.5, h: 0.92, d: 1.3, t: 0.08 }
 const FOV = 32
@@ -38,23 +39,56 @@ const fitDistance = (w, h, aspect) => {
   return Math.max(h / 2 / t, w / 2 / (t * aspect))
 }
 
-function Folded({ color }) {
-  return [0, 1, 2].map((i) => (
-    <RoundedBox key={i} args={[0.8, 0.085, 0.58]} radius={0.03} smoothness={3} position={[(i % 2) * 0.025 - 0.012, 0.045 + i * 0.088, i * 0.012]} rotation-y={(i - 1) * 0.05}>
-      <meshStandardMaterial color={color} roughness={0.95} />
-    </RoundedBox>
-  ))
+// Folded garment for the shelf
+function Folded({ spec, color }) {
+  const c = spec?.colors ?? {}
+  const body = c.body ?? color, rib = c.rib ?? body, print = c.print
+  const hood = spec?.model === 'hoodie'
+  return (
+    <group>
+      <RoundedBox args={[0.78, 0.15, 0.56]} radius={0.05} smoothness={4} position={[0, 0.075, 0]}>
+        <meshStandardMaterial color={body} roughness={0.96} />
+      </RoundedBox>
+      <RoundedBox args={[0.8, 0.07, 0.07]} radius={0.03} smoothness={3} position={[0, 0.05, 0.26]}>
+        <meshStandardMaterial color={rib} roughness={1} />
+      </RoundedBox>
+      {hood ? (
+        <RoundedBox args={[0.5, 0.06, 0.3]} radius={0.028} smoothness={3} position={[0, 0.17, -0.08]}>
+          <meshStandardMaterial color={body} roughness={0.96} />
+        </RoundedBox>
+      ) : (
+        <mesh position={[0, 0.152, -0.12]} rotation-x={-Math.PI / 2}>
+          <torusGeometry args={[0.085, 0.012, 8, 32, Math.PI]} />
+          <meshStandardMaterial color={rib} roughness={1} />
+        </mesh>
+      )}
+      {print && (
+        <mesh position={[0, 0.1505, 0.06]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[0.26, 0.035]} />
+          <meshStandardMaterial color={print} roughness={0.5} />
+        </mesh>
+      )}
+    </group>
+  )
 }
 
-function Item({ item, hovered, setHover, onPick }) {
+// Drops in on its turn, lifts on hover
+function Item({ item, hovered, setHover, onPick, shown }) {
   const lift = useRef()
+  const enter = useRef(reducedMotion() ? 1 : 0)
   const { product: p } = item
+  const spec = p.model3D && typeof p.model3D === 'object' ? p.model3D : null
   useFrame((state, dt) => {
-    const g = lift.current, k = 1 - Math.exp(-dt * 9)
-    const dy = (hovered ? 0.07 : 0) - g.position.y, dr = (hovered ? 0.45 : 0) - g.rotation.y
-    g.position.y += dy * k
-    g.rotation.y += dr * k
-    if (Math.abs(dy) + Math.abs(dr) > 1e-4) state.invalidate()
+    const g = lift.current
+    if (!g || !shown) return
+    if (enter.current < 1) enter.current = Math.min(1, enter.current + dt / 0.6)
+    const e = 1 - (1 - enter.current) ** 3, k = 1 - Math.exp(-dt * 9)
+    const ty = (hovered ? 0.07 : 0) + (1 - e) * 0.1, tr = (hovered ? 0.45 : 0) - (1 - e) * 0.5
+    const dy = ty - g.position.y, dr = tr - g.rotation.y
+    g.position.y += enter.current < 1 ? dy : dy * k
+    g.rotation.y += enter.current < 1 ? dr : dr * k
+    g.scale.setScalar(0.85 + 0.15 * e)
+    if (enter.current < 1 || Math.abs(dy) + Math.abs(dr) > 1e-4) state.invalidate()
   })
   return (
     <group position={[item.x, item.y, 0.08]} rotation-y={item.turn}>
@@ -62,8 +96,8 @@ function Item({ item, hovered, setHover, onPick }) {
         <planeGeometry args={[1.25, 0.6]} />
         <meshBasicMaterial map={contactShadowTexture()} transparent depthWrite={false} opacity={0.85} />
       </mesh>
-      <group ref={lift}>
-        {p.model3D && typeof p.model3D === 'object' ? <ProceduralShoe spec={p.model3D} detail="lite" scale={0.95} /> : <Folded color={p.swatch ?? '#888'} />}
+      <group ref={lift} visible={shown}>
+        {shown && (spec && !isApparel(spec) ? <ProceduralModel spec={spec} detail="lite" scale={0.95} /> : <Folded spec={spec} color={p.swatch ?? '#888'} />)}
       </group>
       <mesh
         position={[0, 0.2, 0]}
@@ -181,7 +215,15 @@ export default function BrandShelf({ onSelect }) {
   const [focus, setFocus] = useState(null)
   const [hover, setHover] = useState(null)
   const [visible, setVisible] = useState(true)
+  const [shown, setShown] = useState(0)
   const L = useMemo(() => layout(aspect), [aspect, catalogVersion])
+
+  // Staggered mount spreads geometry work
+  useEffect(() => {
+    if (shown >= L.items.length) return
+    const t = setTimeout(() => setShown((n) => n + 1), shown === 0 ? 120 : 70)
+    return () => clearTimeout(t)
+  }, [shown, L.items.length])
 
   useEffect(() => {
     const el = box.current
@@ -203,7 +245,7 @@ export default function BrandShelf({ onSelect }) {
   const pick = (item) => (focus === item.cell ? onSelect(item.product.id) : setFocus(item.cell))
   const zf = CELL.d / 2
   const pins = useMemo(() => [
-    ...L.cells.map((c) => ({ position: [c.x - CELL.w / 2 + 0.06, c.y - CELL.h / 2 - CELL.t / 2, zf + 0.01], object: wall })),
+    ...L.cells.map((c) => ({ position: [c.x - CELL.w / 2 + 0.07, c.y + CELL.h / 2 - 0.08, zf - 0.02], object: wall })),
     ...L.items.map((it) => ({ position: [it.x, it.y + 0.5, 0.1], object: wall })),
   ], [L, zf])
   const active = focus != null ? L.cells[focus] : null
@@ -223,8 +265,8 @@ export default function BrandShelf({ onSelect }) {
         <directionalLight position={[-4, 2, 3]} intensity={0.5} color="#dfe8ff" />
         <group ref={wall}>
           <Wall L={L} />
-          {L.items.map((it) => (
-            <Item key={it.product.id} item={it} hovered={hover === it.product.id} setHover={setHover} onPick={pick} />
+          {L.items.map((it, j) => (
+            <Item key={it.product.id} item={it} hovered={hover === it.product.id} setHover={setHover} onPick={pick} shown={j < shown} />
           ))}
         </group>
         <Rig L={L} focus={focus} controls={controls} wall={wall} />
@@ -245,13 +287,13 @@ export default function BrandShelf({ onSelect }) {
           </button>
         ))}
         {L.items.map((it, j) => {
-          const p = it.product, shown = hover === p.id || focus === it.cell
+          const p = it.product, on = hover === p.id || focus === it.cell
           return (
             <Link
               key={p.id}
               ref={(el) => (pinEls.current[L.cells.length + j] = el)}
               to={`/product/${p.id}`}
-              className={`shelf-tag ${shown ? 'show' : ''} ${focus === it.cell ? 'focus' : ''}`}
+              className={`shelf-tag ${on ? 'show' : ''} ${focus === it.cell ? 'focus' : ''}`}
               tabIndex={focus === it.cell ? 0 : -1}
               aria-hidden={focus !== it.cell}
             >

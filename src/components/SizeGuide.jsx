@@ -22,7 +22,7 @@ const SizeGuide = forwardRef(function SizeGuide(_, ref) {
           <thead><tr><th>Size</th><th>Chest (cm)</th><th>Length (cm)</th></tr></thead>
           <tbody>{APPAREL_TABLE.map((r) => <tr key={r[0]}>{r.map((c) => <td key={c}>{c}</td>)}</tr>)}</tbody>
         </table>
-        <p className="small">Approximate — varies by brand. Between sizes? Go half a size up for leather sneakers.</p>
+        <p className="small">Approximate, varies by brand. Between sizes? Go half a size up for leather sneakers.</p>
       </div>
     </dialog>
   )

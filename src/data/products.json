@@ -333,9 +333,25 @@
     "condition": "BNIB",
     "color": "Dark Oatmeal",
     "description": "Relaxed, heavyweight fleece hoodie with rubberized chest logo and dropped shoulders.",
-    "model3D": null,
-    "images": ["/img/products/essentials-hoodie-1.svg"],
-    "hotspots": [],
+    "model3D": {
+      "model": "hoodie",
+      "colors": {
+        "body": "#b9ad97",
+        "rib": "#b3a790",
+        "cord": "#c9bfad",
+        "aglet": "#a89c86",
+        "print": "#8f846f",
+        "lining": "#b9ad97"
+      }
+    },
+    "images": ["/img/products/essentials-hoodie-1.webp", "/img/products/essentials-hoodie-2.webp"],
+    "hotspots": [
+      { "at": "hood", "label": "Lined hood", "description": "Double-layer hood that holds its shape, with a rolled edge around the opening." },
+      { "at": "cord", "label": "Flat drawcords", "description": "Tonal cords with rubber-dipped tips." },
+      { "at": "print", "label": "Rubberized print", "description": "Raised chest logo printed a tone darker than the fleece." },
+      { "at": "pocket", "label": "Kangaroo pocket", "description": "Front pocket with slanted hand openings and a stitched top edge." },
+      { "at": "cuff", "label": "Rib cuffs", "description": "Heavy rib that keeps the sleeves stacked at the wrist." }
+    ],
     "swatch": "#b8ac96"
   },
   {
@@ -349,9 +365,22 @@
     "condition": "BNIB",
     "color": "Black",
     "description": "Cotton tee with the signature script logo. A streetwear basic since the 80s.",
-    "model3D": null,
-    "images": ["/img/products/stussy-tee-1.svg"],
-    "hotspots": [],
+    "model3D": {
+      "model": "tee",
+      "colors": {
+        "body": "#232325",
+        "rib": "#1f1f21",
+        "print": "#ecebe6",
+        "lining": "#232325"
+      }
+    },
+    "images": ["/img/products/stussy-tee-1.webp", "/img/products/stussy-tee-2.webp"],
+    "hotspots": [
+      { "at": "collar", "label": "Rib collar", "description": "Narrow rib crew neck that lies flat after washing." },
+      { "at": "print", "label": "Script logo", "description": "Screen-printed chest script in off-white ink." },
+      { "at": "sleeve", "label": "Folded hem", "description": "Clean double-needle hem on the short sleeves." },
+      { "at": "hem", "label": "Straight hem", "description": "Even body length, front and back, for a boxy fit." }
+    ],
     "swatch": "#2a2a2c"
   }
 ]

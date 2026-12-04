@@ -13,18 +13,29 @@ const PRESETS = {
   Apparel: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
   Accessories: ['One size'],
 }
-// Procedural 3D silhouettes (src/three/models.js) and the catalog product whose full palette seeds each one
-const SILHOUETTES = [
-  ['af1', 'ORI-NK-AF1-001', 'Air Force 1'], ['aj1', 'ORI-NK-AJ1-001', 'Jordan 1 High'], ['samba', 'ORI-AD-SMB-001', 'Samba'],
-  ['yeezy', 'ORI-AD-YZY-001', 'Boost 350'], ['nb550', 'ORI-NB-550-001', '550'], ['nb990', 'ORI-NB-990-001', '990'],
-  ['chuck', 'ORI-CV-CHK-001', 'Chuck 70'], ['vans', 'ORI-VN-OSK-001', 'Old Skool'], ['mexico', 'ORI-OT-M66-001', 'Mexico 66'],
-]
-const MAIN_ROLES = [['base', 'Upper'], ['stripe', 'Stripe / logo'], ['mid', 'Midsole'], ['out', 'Outsole'], ['lace', 'Laces']]
-const ANCHORS = ['toe', 'stitching', 'sole', 'heel', 'stripe', 'collar', 'tongue', 'laces']
+// Silhouette, palette source product, label
+const SILHOUETTES = {
+  Sneakers: [
+    ['af1', 'ORI-NK-AF1-001', 'Air Force 1'], ['aj1', 'ORI-NK-AJ1-001', 'Jordan 1 High'], ['samba', 'ORI-AD-SMB-001', 'Samba'],
+    ['yeezy', 'ORI-AD-YZY-001', 'Boost 350'], ['nb550', 'ORI-NB-550-001', '550'], ['nb990', 'ORI-NB-990-001', '990'],
+    ['chuck', 'ORI-CV-CHK-001', 'Chuck 70'], ['vans', 'ORI-VN-OSK-001', 'Old Skool'], ['mexico', 'ORI-OT-M66-001', 'Mexico 66'],
+  ],
+  Apparel: [['hoodie', 'ORI-ES-HOD-001', 'Hoodie'], ['tee', 'ORI-ST-TEE-001', 'Tee']],
+}
+const ALL_SILHOUETTES = Object.values(SILHOUETTES).flat()
+const MAIN_ROLES = {
+  Sneakers: [['base', 'Upper'], ['stripe', 'Stripe / logo'], ['mid', 'Midsole'], ['out', 'Outsole'], ['lace', 'Laces']],
+  Apparel: [['body', 'Body'], ['rib', 'Rib trims'], ['print', 'Print'], ['cord', 'Drawcords']],
+}
+const ANCHORS = {
+  Sneakers: ['toe', 'stitching', 'sole', 'heel', 'stripe', 'collar', 'tongue', 'laces'],
+  Apparel: ['hood', 'cord', 'print', 'pocket', 'cuff', 'collar', 'sleeve', 'hem', 'shoulder'],
+}
+const has3DShowcase = (category) => category in SILHOUETTES
 const SECTION_OF = { brand: 'basics', name: 'basics', category: 'basics', condition: 'basics', color: 'basics', description: 'basics', price: 'pricing', stock: 'pricing', sizes: 'pricing', media: 'photos' }
 const MAX_PHOTOS = 6
 
-const template = (model) => catalog.find((p) => p.id === SILHOUETTES.find((s) => s[0] === model)?.[1])
+const template = (model) => catalog.find((p) => p.id === ALL_SILHOUETTES.find((s) => s[0] === model)?.[1])
 
 function initial(row) {
   if (!row) {
@@ -45,8 +56,8 @@ function initial(row) {
 
 const media = (f) => ({
   images: f.photos.map((p) => p.url ?? p.key),
-  model3D: f.category === 'Sneakers' ? f.model3D : null,
-  hotspots: f.category === 'Sneakers' && f.model3D ? f.hotspots : [],
+  model3D: has3DShowcase(f.category) && SILHOUETTES[f.category].some((s) => s[0] === f.model3D?.model) ? f.model3D : null,
+  hotspots: has3DShowcase(f.category) && f.model3D ? f.hotspots : [],
   ...(f.category !== 'Sneakers' && { swatch: f.swatch }),
 })
 
@@ -222,13 +233,13 @@ function Photos({ f, set, errors }) {
 }
 
 function Showcase({ f, set }) {
-  if (f.category !== 'Sneakers') {
+  if (!has3DShowcase(f.category)) {
     return (
       <div className="pe-grid">
         <Field label="Shelf color" hint="Color of the folded item on the 3D brand shelf">
           <span className="pe-color"><input type="color" value={f.swatch} onChange={(e) => set({ swatch: e.target.value })} /><span className="mono">{f.swatch}</span></span>
         </Field>
-        <p className="pe-hint wide">3D models are available for sneakers. Apparel and accessories show photos on the product page.</p>
+        <p className="pe-hint wide">3D models are available for sneakers and apparel. Accessories show photos on the product page.</p>
       </div>
     )
   }
@@ -237,20 +248,22 @@ function Showcase({ f, set }) {
     const t = template(model)
     set({ model3D: { model, colors: { ...t.model3D.colors } }, hotspots: (t.hotspots ?? []).map((h) => ({ ...h })) })
   }
-  const roles = f.model3D ? MAIN_ROLES.filter(([r]) => r in f.model3D.colors) : []
-  const setColor = (r, v) => set({ model3D: { ...f.model3D, colors: { ...f.model3D.colors, [r]: v } } })
+  const m3d = media(f).model3D // ignores a model from another category
+  const roles = m3d ? MAIN_ROLES[f.category].filter(([r]) => r in m3d.colors) : []
+  const anchors = ANCHORS[f.category]
+  const setColor = (r, v) => set({ model3D: { ...m3d, colors: { ...m3d.colors, [r]: v } } })
   const setHot = (i, patch) => set({ hotspots: f.hotspots.map((h, j) => (j === i ? { ...h, ...patch } : h)) })
 
   return (
     <div className="pe-show">
       <div className="pe-sil" role="radiogroup" aria-label="3D silhouette">
-        <button type="button" role="radio" aria-checked={!f.model3D} className="pe-sil-card none" onClick={() => pick(null)}>
+        <button type="button" role="radio" aria-checked={!m3d} className="pe-sil-card none" onClick={() => pick(null)}>
           <span className="pe-sil-img">2D</span><span>Photos only</span>
         </button>
-        {SILHOUETTES.map(([model, id, label]) => {
+        {SILHOUETTES[f.category].map(([model, id, label]) => {
           const t = findProduct(id)
           return (
-            <button type="button" key={model} role="radio" aria-checked={f.model3D?.model === model} className="pe-sil-card" onClick={() => pick(model)}>
+            <button type="button" key={model} role="radio" aria-checked={m3d?.model === model} className="pe-sil-card" onClick={() => pick(model)}>
               <span className="pe-sil-img">{t?.images?.[0] ? <img src={t.images[0]} alt="" /> : null}</span>
               <span>{label}</span>
             </button>
@@ -258,12 +271,12 @@ function Showcase({ f, set }) {
         })}
       </div>
 
-      {f.model3D && (
+      {m3d && (
         <div className="pe-3d">
           <div className="pe-preview">
-            <ErrorBoundary key={f.model3D.model} fallback={<p className="pe-hint">3D preview unavailable on this device.</p>}>
+            <ErrorBoundary key={m3d.model} fallback={<p className="pe-hint">3D preview unavailable on this device.</p>}>
               <Suspense fallback={<div className="pe-loading"><span className="pr-spin" /> Loading 3D preview</div>}>
-                <ProductViewer product={{ id: 'preview', name: f.name || 'Preview', model3D: f.model3D, hotspots: f.hotspots, images: [] }} />
+                <ProductViewer product={{ id: 'preview', name: f.name || 'Preview', model3D: m3d, hotspots: f.hotspots, images: [] }} />
               </Suspense>
             </ErrorBoundary>
           </div>
@@ -272,7 +285,7 @@ function Showcase({ f, set }) {
             <div className="pe-colors">
               {roles.map(([r, label]) => (
                 <label key={r} className="pe-color">
-                  <input type="color" value={f.model3D.colors[r]} onChange={(e) => setColor(r, e.target.value)} />
+                  <input type="color" value={m3d.colors[r]} onChange={(e) => setColor(r, e.target.value)} />
                   <span>{label}</span>
                 </label>
               ))}
@@ -282,7 +295,7 @@ function Showcase({ f, set }) {
               {f.hotspots.map((h, i) => (
                 <li key={i}>
                   <select className="adm-input" value={h.at} onChange={(e) => setHot(i, { at: e.target.value })} aria-label={`Hotspot ${i + 1} position`}>
-                    {ANCHORS.map((a) => <option key={a}>{a}</option>)}
+                    {anchors.map((a) => <option key={a}>{a}</option>)}
                   </select>
                   <input className="adm-input" value={h.label} onChange={(e) => setHot(i, { label: e.target.value })} maxLength={40} placeholder="Label" aria-label={`Hotspot ${i + 1} label`} />
                   <input className="adm-input wide" value={h.description ?? ''} onChange={(e) => setHot(i, { description: e.target.value })} maxLength={200} placeholder="Short detail (optional)" aria-label={`Hotspot ${i + 1} detail`} />
@@ -290,7 +303,7 @@ function Showcase({ f, set }) {
                 </li>
               ))}
             </ol>
-            {f.hotspots.length < 6 && <button type="button" className="adm-btn" onClick={() => set({ hotspots: [...f.hotspots, { at: 'toe', label: 'Detail' }] })}>Add hotspot</button>}
+            {f.hotspots.length < 6 && <button type="button" className="adm-btn" onClick={() => set({ hotspots: [...f.hotspots, { at: anchors[0], label: 'Detail' }] })}>Add hotspot</button>}
           </div>
         </div>
       )}
@@ -300,6 +313,7 @@ function Showcase({ f, set }) {
 
 function Review({ f }) {
   const cover = f.photos[0]
+  const m3d = media(f).model3D
   return (
     <div className="pe-review">
       <div className="pe-review-img">{cover ? <img src={cover.preview ?? cover.url} alt="" /> : <span>No photo</span>}</div>
@@ -310,7 +324,7 @@ function Review({ f }) {
         <dt>Stock</dt><dd>{f.stock || 0} units</dd>
         <dt>Sizes</dt><dd>{f.sizes.join(', ') || '—'}</dd>
         <dt>Photos</dt><dd>{f.photos.length}</dd>
-        <dt>3D</dt><dd>{f.model3D ? `${SILHOUETTES.find((s) => s[0] === f.model3D.model)[2]} silhouette · ${f.hotspots.length} hotspots` : 'Photos only'}</dd>
+        <dt>3D</dt><dd>{m3d ? `${ALL_SILHOUETTES.find((s) => s[0] === m3d.model)?.[2] ?? m3d.model} silhouette · ${f.hotspots.length} hotspots` : 'Photos only'}</dd>
       </dl>
       <p className="pe-hint">The product ID is generated from brand and name. Publish now, or create it hidden and review it first.</p>
     </div>
@@ -344,7 +358,7 @@ export default function ProductEditor({ row, brands, onClose, onDone }) {
     ['basics', 'Basics'],
     ['pricing', edit ? 'Stock & price' : 'Price & sizes'],
     ['photos', 'Photos'],
-    ['showcase', f.category === 'Sneakers' ? '3D showcase' : 'Showcase'],
+    ['showcase', has3DShowcase(f.category) ? '3D showcase' : 'Showcase'],
     ...(edit ? [] : [['review', 'Review']]),
   ]
   const idx = sections.findIndex(([k]) => k === section)

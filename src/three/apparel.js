@@ -19,8 +19,9 @@ function table(rows) {
 }
 
 // Smooth pseudo-random folds
-const folds = (x, y, seed = 0) =>
-  sin(x * 1.7 + seed) * 0.5 + sin(x * 3.1 + y * 1.3 + seed * 2.1) * 0.3 + sin(x * 5.3 - y * 2.2 + seed * 0.7) * 0.2
+// Folds around a ring; whole-number k, no seam
+const folds = (ang, y, seed, [k1, k2, k3]) =>
+  sin(ang * k1 + seed) * 0.5 + sin(ang * k2 + y * 1.3 + seed * 2.1) * 0.3 + sin(ang * k3 - y * 2.2 + seed * 0.7) * 0.2
 
 // Parametric surface, numeric normals
 function surface(fn, nu, nv, { closed = false, flip = false, uvScale = [1, 1] } = {}) {
@@ -135,7 +136,7 @@ function build(key) {
     const [y, a, b] = body(v), t = u * TAU
     const [x, z] = ring(a, b, t)
     // Flat front under pocket and print
-    const drape = folds(t * 5, y * 6, 1.3) * (1 - smooth(0.1, 0.55, v)) * (0.4 + 0.6 * abs(cos(t))) * (1 - smooth(0.35, 0.75, sin(t)))
+    const drape = folds(t, y * 6, 1.3, [8, 15, 26]) * (1 - smooth(0.1, 0.55, v)) * (0.4 + 0.6 * abs(cos(t))) * (1 - smooth(0.35, 0.75, sin(t)))
     const pull = sin(t * 9 + y * 22) * smooth(0.55, 0.78, v) * (1 - smooth(0.82, 0.92, v)) * pow(abs(cos(t)), 6) * 0.5
     const d = G.fold * (drape + pull)
     const k = 1 + d / max(0.05, Math.hypot(x, z))
@@ -181,16 +182,16 @@ function build(key) {
         const m = smooth(S.bunch[0], S.bunch[0] + 0.1, s) * (1 - smooth(S.bunch[1] - 0.05, S.bunch[1], s))
         rr *= 1 + 0.028 * m * (sin(s * 52 + 2.4 * sin(ang + side)) + 0.6 * sin(s * 83 - 1.7 * cos(ang * 2)))
       }
-      return rr * (1 + 0.03 * folds(ang * 2, s * 7, side) * smooth(0.15, 0.4, s))
+      return rr * (1 + 0.03 * folds(ang, s * 7, side, [3, 6, 11]) * smooth(0.15, 0.4, s))
     }
-    add(tube(curve, r, 48, 56, { flip: side < 0, uvScale: [6, 8] }), 'body', { lining: true })
+    add(tube(curve, r, 48, 56, { uvScale: [6, 8] }), 'body', { lining: true })
     const end = curve.getPointAt(1), tEnd = curve.getTangentAt(1)
     if (S.cuff) {
       // Ribbed cuff with dark opening
       const c0 = end.clone().sub(tEnd.clone().multiplyScalar(0.012))
       const cuffCurve = new THREE.LineCurve3(c0, c0.clone().add(tEnd.clone().multiplyScalar(S.cuff)))
       const rEnd = sr(1)[0]
-      add(tube(cuffCurve, (s) => rEnd * lerp(0.86, 0.8, s), 40, 6, { flip: side < 0, uvScale: [40, 1] }), 'rib')
+      add(tube(cuffCurve, (s) => rEnd * lerp(0.86, 0.8, s), 40, 6, { uvScale: [40, 1] }), 'rib')
       const cap = new THREE.CircleGeometry(rEnd * 0.78, 24)
       cap.lookAt(tEnd)
       cap.translate(...cuffCurve.v2.clone().sub(tEnd.clone().multiplyScalar(0.004)).toArray())
@@ -201,7 +202,7 @@ function build(key) {
       const c0 = end.clone().sub(tEnd.clone().multiplyScalar(S.hem))
       const hemCurve = new THREE.LineCurve3(c0, end.clone().add(tEnd.clone().multiplyScalar(0.002)))
       const rEnd = sr(1)[0]
-      add(tube(hemCurve, () => rEnd * 1.04, 40, 2, { flip: side < 0, uvScale: [6, 1] }), 'body', { lining: true })
+      add(tube(hemCurve, () => rEnd * 1.04, 40, 2, { uvScale: [6, 1] }), 'body', { lining: true })
       if (side > 0) anchors.sleeve = at(hemCurve.getPoint(0.5).add(V(0, -0.01, rEnd)), V(0.4, -0.2, 1).normalize())
     }
     if (side > 0) anchors.shoulder = at(curve.getPointAt(0.22).add(V(0.01, 0.075, 0.03)), V(0.2, 1, 0.5).normalize())

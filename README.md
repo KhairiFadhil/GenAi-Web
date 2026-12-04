@@ -11,6 +11,28 @@ npm run build      # production bundle in dist/
 npm run preview    # serve dist/ locally
 ```
 
+## Jalankan dengan Docker
+
+Dua container: `app` (bundle Vite + route `/api/*`, disajikan `vite preview`) dan `db` (Postgres 16). Start pertama mengisi schema, seed produk, dan data demo otomatis dari `db/*.sql`.
+
+```bash
+cp .env.example .env          # isi POSTGRES_PASSWORD & ORI_API_PASSWORD, mis. openssl rand -hex 24
+docker compose up -d --build  # build image + nyalakan stack
+docker compose ps             # kedua container harus (healthy)
+```
+
+Aplikasi berjalan di <http://127.0.0.1:4173>.
+
+| Perlu | Perintah |
+|---|---|
+| Lihat log | `docker compose logs -f app` |
+| Buat akun admin | `docker compose exec -e DATABASE_URL="postgresql://ori:<POSTGRES_PASSWORD>@db:5432/ori?sslmode=disable" app node scripts/db.mjs admin` |
+| Masuk psql | `docker compose exec db psql -U ori -d ori` |
+| Deploy ulang setelah ganti kode | `git pull && docker compose up -d --build` |
+| Stop | `docker compose down` (tambah `-v` kalau mau hapus data juga) |
+
+Port 4173 sengaja hanya dibuka ke `127.0.0.1`; di VPS nginx yang memegang domain + sertifikat TLS lalu mem-proxy ke port itu. Postgres tidak dipublikasikan ke host sama sekali, hanya bisa dihubungi lewat jaringan internal compose.
+
 ## Backend
 
 Orders, live stock, verification history and newsletter sign-ups are stored in Postgres (Neon) through Vercel Functions in `api/`. Without `DATABASE_URL` the site runs in local mode. Setup and security notes: [`docs/BACKEND.md`](docs/BACKEND.md).

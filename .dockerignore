@@ -1,0 +1,12 @@
+.git
+.gitignore
+node_modules
+dist
+.vercel
+.env
+.env.*
+!.env.example
+*.docx
+HISTORY_PROMPTS.md
+PROMPTS.md
+KONSEP_FINAL.md

@@ -11,8 +11,8 @@ import { N8AOPass } from 'n8ao'
 import { createStudio, roomEnvironment, studioBackdrop } from '../three/studio.js'
 
 // Dev-only: studio shots of every procedural product
-const SIZE = 1200
 const params = new URLSearchParams(location.search)
+const SIZE = +params.get('size') || 1200
 // Debug close-ups, rendered only when requested via ?views=
 const DEBUG_VIEWS = {
   top: { position: [0.42, 0.7, 0.62], target: [-0.02, 0.24, 0], debug: true },
@@ -21,6 +21,15 @@ const DEBUG_VIEWS = {
   backzoom: { position: [-1.0, 0.32, 0.05], target: [-0.45, 0.24, 0], debug: true },
   above: { position: [0.001, 2.4, 0.0], target: [0, 0.15, 0], debug: true },
   front: { position: [2.3, 0.45, 0.25], target: [0, 0.14, 0], debug: true },
+  side: { position: [0, 0.2, 2.6], target: [0, 0.17, 0], debug: true },
+  medial: { position: [0.3, 0.3, -2.5], target: [0, 0.17, 0], debug: true },
+  q: { position: [1.24, 0.58, 1.44], target: [0, 0.14, 0], debug: true },
+  rear: { position: [-1.5, 0.55, 1.3], target: [0, 0.15, 0], debug: true },
+  mid: { position: [0.25, 0.3, 1.05], target: [0.02, 0.14, 0], debug: true },
+  toe: { position: [1.15, 0.45, 0.6], target: [0.3, 0.1, 0], debug: true },
+  tip: { position: [0.78, 0.17, 0.2], target: [0.5, 0.07, 0], debug: true },
+  tongue: { position: [0.75, 0.62, 0.42], target: [0.05, 0.24, 0], debug: true },
+  vamp: { position: [0.95, 0.75, 0.05], target: [0.3, 0.12, 0], debug: true },
 }
 
 // Distinct colour per part to inspect geometry
@@ -50,7 +59,7 @@ const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatTy
 const composer = new EffectComposer(renderer, target)
 const ao = new N8AOPass(scene, camera, SIZE, SIZE)
 Object.assign(ao.configuration, { aoRadius: 0.08, distanceFalloff: 0.4, intensity: 3, gammaCorrection: false, halfRes: false })
-ao.setQualityMode('Ultra')
+ao.setQualityMode(params.get('ao') ?? 'Ultra')
 composer.addPass(ao)
 composer.addPass(new OutputPass())
 

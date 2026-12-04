@@ -52,7 +52,7 @@ export const contactShadowTexture = () => (contactTex ??= radialTexture('rgba(0,
 export function createStudio({ rim = '#ffd9c7', shadows = true, contact = true } = {}) {
   const group = new THREE.Group()
 
-  const key = new THREE.DirectionalLight('#fff6ee', 2.4)
+  const key = new THREE.DirectionalLight('#fff6ee', 2.05)
   key.position.set(1.2, 2.6, 1.4)
   if (shadows) {
     key.castShadow = true

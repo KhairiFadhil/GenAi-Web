@@ -98,12 +98,12 @@ const GARMENTS = {
     sleeve: {
       path: [[0.1, 0.47, 0], [0.21, 0.515, 0.004], [0.3, 0.44, 0.014], [0.36, 0.29, 0.032], [0.392, 0.14, 0.05], [0.4, 0.07, 0.056]],
       r: [[0, 0.084], [0.25, 0.086], [0.55, 0.074], [0.85, 0.066], [1, 0.062]],
-      cuff: 0.075, bunch: [0.6, 0.92],
+      cuff: 0.075, bunch: [0.6, 0.92], seam: 0.264,
     },
     hood: { c: [0, 0.765, -0.075], r: [0.14, 0.152, 0.158], tilt: 0.22, open: 0.9, flare: [0.32, 0.06] },
     pocket: { y0: 0.135, y1: 0.33, w0: 0.168, w1: 0.122, slant: 0.06 },
     print: { y: 0.435, w: 0.2, h: 0.05 },
-    fold: 0.007,
+    fold: 0.009, stitch: [0.016], shoulder: [0.82, 0.93],
   },
   tee: {
     lift: 0.08,
@@ -114,11 +114,11 @@ const GARMENTS = {
     sleeve: {
       path: [[0.09, 0.49, 0], [0.19, 0.517, 0.003], [0.28, 0.47, 0.008], [0.34, 0.405, 0.014]],
       r: [[0, 0.074], [0.4, 0.076], [1, 0.07]],
-      hem: 0.022,
+      hem: 0.022, seam: 0.226,
     },
     collar: { y: 0.619, a: 0.088, b: 0.077, r: 0.011 },
     print: { y: 0.45, w: 0.17, h: 0.06 },
-    fold: 0.005,
+    fold: 0.008, stitch: [0.022, 0.036], shoulder: [0.86, 0.985],
   },
 }
 export const APPAREL = Object.keys(GARMENTS)
@@ -144,6 +144,20 @@ function build(key) {
   }
   const torsoGeo = surface(torso, 160, 72, { closed: true, flip: true, uvScale: [16, 7] })
   add(torsoGeo, 'body', { lining: true })
+  // Torso point pushed just off the cloth
+  const off = (u, v) => { const p = torso(u, v), k = 1 + 0.0016 / max(0.05, Math.hypot(p.x, p.z)); return V(p.x * k, p.y + 0.0006, p.z * k) }
+  // Hem stitching follows the folds
+  for (const v of G.stitch ?? []) {
+    const ring = new THREE.CatmullRomCurve3(Array.from({ length: 120 }, (_, i) => off(i / 120, v)), true)
+    add(new THREE.TubeGeometry(ring, 360, 0.001, 5, true), 'thread')
+  }
+  // Shoulder seams from neck to sleeve
+  if (G.shoulder) for (const u of [0, 0.5]) {
+    const line = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => off(u, lerp(G.shoulder[0], G.shoulder[1], i / 15))))
+    add(new THREE.TubeGeometry(line, 40, 0.0011, 5), 'thread')
+  }
+  // Stitch ring around a sleeve
+  const loop = (c, dir, rad) => add(new THREE.TorusGeometry(rad, 0.0012, 5, 64).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir)).translate(c.x, c.y, c.z), 'thread')
 
   // Front surface point and normal
   const front = (x, y) => {
@@ -186,6 +200,12 @@ function build(key) {
     }
     add(tube(curve, r, 48, 56, { uvScale: [6, 8] }), 'body', { lining: true })
     const end = curve.getPointAt(1), tEnd = curve.getTangentAt(1)
+    if (S.seam) {
+      // Armhole seam at the body
+      let lo = 0, hi = 1
+      for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; curve.getPointAt(m).x * side < S.seam ? (lo = m) : (hi = m) }
+      loop(curve.getPointAt(lo), curve.getTangentAt(lo), sr(lo)[0] * 1.022)
+    }
     if (S.cuff) {
       // Ribbed cuff with dark opening
       const c0 = end.clone().sub(tEnd.clone().multiplyScalar(0.012))
@@ -196,6 +216,7 @@ function build(key) {
       cap.lookAt(tEnd)
       cap.translate(...cuffCurve.v2.clone().sub(tEnd.clone().multiplyScalar(0.004)).toArray())
       add(cap, 'hole')
+      loop(c0.clone().add(tEnd.clone().multiplyScalar(0.01)), tEnd, rEnd * 1.02)
       if (side > 0) anchors.cuff = at(cuffCurve.getPoint(0.5).add(V(0, 0, rEnd * 0.8)), V(0.3, 0, 1).normalize())
     } else if (S.hem) {
       // Folded hem at the open sleeve end
@@ -203,6 +224,7 @@ function build(key) {
       const hemCurve = new THREE.LineCurve3(c0, end.clone().add(tEnd.clone().multiplyScalar(0.002)))
       const rEnd = sr(1)[0]
       add(tube(hemCurve, () => rEnd * 1.04, 40, 2, { uvScale: [6, 1] }), 'body', { lining: true })
+      loop(c0.clone().add(tEnd.clone().multiplyScalar(0.003)), tEnd, rEnd * 1.045)
       if (side > 0) anchors.sleeve = at(hemCurve.getPoint(0.5).add(V(0, -0.01, rEnd)), V(0.4, -0.2, 1).normalize())
     }
     if (side > 0) anchors.shoulder = at(curve.getPointAt(0.22).add(V(0.01, 0.075, 0.03)), V(0.2, 1, 0.5).normalize())
@@ -345,6 +367,7 @@ function materials(spec) {
   if (materialCache.has(key)) return materialCache.get(key)
   const c = spec.colors, m = maps(), F = FABRIC[spec.model]
   const tint = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color('#ffffff'), k)
+  const lum = (hex) => { const q = new THREE.Color(hex); return 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b }
   const nm = (tex, rep, s) => { const t = tex.clone(); t.repeat.set(rep, rep); t.needsUpdate = true; return { normalMap: t, normalScale: new THREE.Vector2(s, s) } }
   const body = c.body ?? '#888888'
   const print = decalTexture((g, w, h) => PRINTS[spec.model](g, w, h, c.print ?? '#ffffff'), 1024, 256)
@@ -355,7 +378,7 @@ function materials(spec) {
     cord: new THREE.MeshPhysicalMaterial({ color: c.cord ?? body, roughness: 0.8, sheen: 0.6, sheenColor: tint(c.cord ?? body, 0.4), ...nm(m.canvas, 2, 0.5) }),
     aglet: new THREE.MeshStandardMaterial({ color: c.aglet ?? c.cord ?? body, roughness: 0.35, metalness: 0.2 }),
     eyelet: new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.6 }),
-    thread: new THREE.MeshStandardMaterial({ color: new THREE.Color(body).multiplyScalar(0.8), roughness: 0.9 }),
+    thread: new THREE.MeshStandardMaterial({ color: lum(body) < 0.2 ? tint(body, 0.16) : new THREE.Color(body).multiplyScalar(0.78), roughness: 0.9 }),
     hole: new THREE.MeshBasicMaterial({ color: '#0c0c0c' }),
     print: new THREE.MeshPhysicalMaterial({ map: print, transparent: true, alphaTest: 0.05, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }),
   }
